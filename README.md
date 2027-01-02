@@ -42,6 +42,20 @@ Brain-Harness and Ontology-Spider consume Corkboard through a clean model-import
 
 ## Status
 
-**Design phase. No implementation yet.** This repository currently holds the design exploration only. The first milestone is a grammar, parser, and validator over a declared model — days of work for the first surface, weeks for a checker with modules, imports, and incremental definition-hash checking. A native compiler is explicitly not the goal.
+**Pre-alpha Milestone #1 (grammar, parser, AST/IR) implemented; checker and later surfaces not yet implemented.**
 
-Expect breaking changes, renamed concepts, and discarded directions. That is the point of pre-alpha.
+- **Wired in v0 (`0.1-pre-alpha`):**
+  - Dated surface syntax design note ([`docs/design/2027-01-02-v0-surface-syntax.md`](docs/design/2027-01-02-v0-surface-syntax.md)) and formal EBNF grammar ([`grammar/corkboard.ebnf`](grammar/corkboard.ebnf)).
+  - Stdlib-only recursive-descent parser (`src/corkboard/`) producing immutable span-bearing AST/IR nodes, machine-readable diagnostics, and enforced resource bounds (`absence_claimable: false`).
+  - Parse-only CLI (`python -m corkboard parse <file> [--json] [--output <path>]`).
+  - Generic library-catalogue example board ([`examples/library-catalogue.cb`](examples/library-catalogue.cb)) and negative-test suite (`tests/`).
+- **Not yet implemented / de-scoped in v0:**
+  - Canonical formatter and definition hashing (Milestone #2).
+  - Static validator, type checker, cardinality/disjointness, and ladder-rung honesty checks (Milestone #3).
+  - Card provenance, confidence-interval arithmetic, and temporal-validity checks (Milestone #4).
+  - Calculated relations and derivation receipts (Milestone #5).
+  - Modules, imports, and vocabulary mappings (Milestone #6).
+  - Elicitation sessions and competency-question answer binding (Milestone #7).
+  - Model-import seam, JSON export verifier, and editor/LSP support (Milestone #8).
+
+A native compiler is explicitly not the goal. Expect breaking changes, renamed concepts, and discarded directions. That is the point of pre-alpha.

@@ -1,0 +1,41 @@
+# Clean fixture board: generic skill taxonomy slice
+board SkillTaxonomy version "0.1" {
+    term Capability {
+        differentia: "An observable ability to perform a structured task."
+    }
+
+    term VerificationSkill {
+        is-a: Capability
+        differentia: "A Capability focused on checking outputs against specifications."
+        params {
+            level: int
+            active: bool
+        }
+    }
+
+    relation requires {
+        domain: VerificationSkill
+        range: Capability
+        cardinality: "many-to-many"
+    }
+
+    pin review_code of VerificationSkill {
+        level: 2
+        active: true
+    }
+
+    pin read_spec of Capability {}
+
+    string req_01: review_code --requires--> read_spec
+
+    card card_req_01 about req_01 {
+        source: "Engineering curriculum guide v1"
+        confidence: [0.80, 0.95]
+        valid: "2026-01-01/open"
+    }
+
+    question cq_req_01 {
+        text: "What foundational capability does review_code require?"
+        answers-with: [review_code, req_01, read_spec]
+    }
+}

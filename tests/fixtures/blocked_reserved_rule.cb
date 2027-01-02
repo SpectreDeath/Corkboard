@@ -1,0 +1,9 @@
+# Blocked fixture: reserved-but-unimplemented construct
+board ReservedRuleBoard version "0.1" {
+    term Skill {
+        differentia: "A learnable technique."
+    }
+    rule transitive_parent {
+        kind: "transitive"
+    }
+}

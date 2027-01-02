@@ -1,0 +1,69 @@
+# Generic Example Board: Library Catalogue (Corkboard v0.1-pre-alpha)
+#
+# PRE-ALPHA WARNING: Syntax and semantics will break without notice.
+#
+# What this example demonstrates:
+#   - Board header with declared version
+#   - Taxonomy terms with genus (is-a), differentia, and declared parameters
+#   - Pins instantiating terms with typed literal parameters
+#   - Typed relation declaration with domain, range, and cardinality slot
+#   - Directed typed string edge between pins
+#   - Evidence card with source, confidence interval slot, and valid-time slot
+#   - Competency question with answers-with references
+#
+# What this example deliberately does NOT cover (not yet implemented in v0):
+#   - Static type/reference/cardinality/ladder-rung validation (Milestone #3)
+#   - Card provenance/interval/temporal semantic evaluation (Milestone #4)
+#   - Calculated relations and derivation receipts (Milestone #5)
+#   - Module imports and external vocabulary mappings (Milestone #6)
+#   - Elicitation sessions and competency-question answer binding (Milestone #7)
+
+board LibraryCatalogue version "0.1" {
+    term Work {
+        differentia: "An intellectual or artistic creation."
+    }
+
+    term Book {
+        is-a: Work
+        differentia: "A Work published as bound or digital paginated volumes."
+        params {
+            title: string
+            year: int
+        }
+    }
+
+    term Author {
+        differentia: "An agent credited with creating a Work."
+        params {
+            display_name: string
+        }
+    }
+
+    relation authored_by {
+        domain: Book
+        range: Author
+        cardinality: "many-to-many"
+    }
+
+    pin book_001 of Book {
+        title: "Introduction to Taxonomy"
+        year: 2024
+    }
+
+    pin author_001 of Author {
+        display_name: "A. Researcher"
+    }
+
+    string edge_001: book_001 --authored_by--> author_001
+
+    card card_001 about edge_001 {
+        source: "Catalogue record CAT-2024-001"
+        confidence: [0.85, 0.95]
+        valid: "2024-01-01/open"
+    }
+
+    question cq_001 {
+        text: "Who authored book_001?"
+        answers-with: [book_001, edge_001, author_001]
+    }
+}

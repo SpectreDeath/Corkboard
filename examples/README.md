@@ -15,5 +15,4 @@ Rules for examples:
 - Examples are checked by the validator once one exists; until then they
   are design sketches and labelled as such.
 
-Status: placeholder only. No example boards yet — the grammar
-([`../grammar/`](../grammar/README.md)) comes first.
+Status: one generic example board landed ([`library-catalogue.cb`](library-catalogue.cb)), checked by the v0 parser only. Static validation, card semantics, calculated relations, imports, and elicitation sessions are not yet implemented.

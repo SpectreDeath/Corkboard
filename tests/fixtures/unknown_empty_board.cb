@@ -1,0 +1,3 @@
+# Unknown fixture: syntactically valid board with zero declarations
+board CompleteLookingEmptyBoard version "0.1" {
+}

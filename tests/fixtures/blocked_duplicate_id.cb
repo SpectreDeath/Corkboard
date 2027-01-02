@@ -1,0 +1,12 @@
+# Blocked fixture: duplicate pin id with conflicting parameters
+board DuplicatePinBoard version "0.1" {
+    term Book {
+        differentia: "A published volume."
+    }
+    pin book_001 of Book {
+        title: "First Edition"
+    }
+    pin book_001 of Book {
+        title: "Second Edition"
+    }
+}

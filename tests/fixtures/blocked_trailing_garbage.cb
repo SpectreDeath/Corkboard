@@ -1,0 +1,7 @@
+# Blocked fixture: trailing garbage after closing board brace
+board TrailingGarbageBoard version "0.1" {
+    term Work {
+        differentia: "A creation."
+    }
+}
+pin stray_pin of Work {}

@@ -14,5 +14,4 @@ Planned contents, in order:
    definition hashing and incremental checking possible).
 3. Machine-readable diagnostics format (code / span / fix).
 
-Status: placeholder only. No grammar file exists yet; design notes in
-[`../docs/design/`](../docs/design/README.md) come first.
+Status: v0 grammar spec landed ([`corkboard.ebnf`](corkboard.ebnf), `0.1-pre-alpha`). Canonical form/formatter rules (Milestone #2) and finalized diagnostics/CLI schema (Milestone #8) are not yet implemented. Design notes live in [`../docs/design/`](../docs/design/README.md).

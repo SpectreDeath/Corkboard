@@ -16,5 +16,4 @@ Conventions:
   notes are marked SUPERSEDED, not silently rewritten.
 - Generic engineering only — no investigation material or subject data.
 
-Status: no design notes yet. Research feeding the design is in
-[`../research/`](../research/README.md).
+Status: v0 surface syntax design note landed ([`2027-01-02-v0-surface-syntax.md`](2027-01-02-v0-surface-syntax.md)). Design notes for canonical form, validator, cards, rules, modules, elicitation, and the model-import seam are not yet written. Research feeding the design is in [`../research/`](../research/README.md).
