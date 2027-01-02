@@ -1,0 +1,129 @@
+(*
+ * Corkboard Grammar Specification — v0.1-pre-alpha
+ *
+ * PRE-ALPHA WARNING:
+ * This grammar is an experimental pre-alpha design surface.
+ * Syntax, semantics, and AST mappings will break without notice.
+ * No backward compatibility is promised. Not for production use.
+ *
+ * Design note: ../docs/design/2027-01-02-v0-surface-syntax.md
+ *)
+
+(* ===== Top-level structure ===== *)
+
+file            = board_decl, EOF ;
+
+board_decl      = "board", IDENT, "version", STRING, "{", { declaration }, "}" ;
+
+declaration     = term_decl
+                | pin_decl
+                | relation_decl
+                | string_decl
+                | card_decl
+                | question_decl ;
+
+(* ===== Taxonomy term declaration ===== *)
+
+term_decl       = "term", IDENT, "{", { term_field }, "}" ;
+(* At least one of is-a, differentia, or definition is required; label-only terms are malformed. *)
+
+term_field      = "is-a", ":", IDENT
+                | "differentia", ":", STRING
+                | "definition", ":", STRING
+                | params_block ;
+
+params_block    = "params", "{", { param_spec }, "}" ;
+
+param_spec      = IDENT, ":", type_slot ;
+
+type_slot       = IDENT ;
+(* Note: v0 parses type_slot syntactically; Milestone #3 validates against declared types. *)
+
+(* ===== Pin (node) declaration ===== *)
+
+pin_decl        = "pin", IDENT, "of", IDENT, "{", { param_assign }, "}" ;
+
+param_assign    = IDENT, ":", literal ;
+
+(* ===== Relation declaration ===== *)
+
+relation_decl   = "relation", IDENT, "{", { relation_field }, "}" ;
+
+relation_field  = "domain", ":", IDENT
+                | "range", ":", IDENT
+                | "cardinality", ":", STRING
+                | params_block ;
+(* Required fields in relation_decl: domain, range, cardinality (unique within block). *)
+
+(* ===== String (typed edge) declaration ===== *)
+
+string_decl     = "string", IDENT, ":", IDENT, "--", IDENT, "-->", IDENT,
+                  [ "{", { param_assign }, "}" ] ;
+
+(* ===== Card (evidence / provenance) declaration ===== *)
+
+card_decl       = "card", IDENT, "about", IDENT, "{", { card_field }, "}" ;
+
+card_field      = "source", ":", STRING
+                | "confidence", ":", interval_lit
+                | "valid", ":", STRING
+                | "activity", ":", STRING
+                | "agent", ":", STRING
+                | "learned", ":", STRING
+                | "basis", ":", STRING
+                | "status", ":", STRING ;
+(* Required fields in card_decl: source, confidence, valid (unique within block). *)
+
+(* ===== Competency question declaration ===== *)
+
+question_decl   = "question", IDENT, "{", { question_field }, "}" ;
+
+question_field  = "text", ":", STRING
+                | "answers-with", ":", id_list ;
+(* Required fields in question_decl: text, answers-with (unique within block). *)
+
+id_list         = "[", [ IDENT, { ",", IDENT } ], "]" ;
+
+(* ===== Literals ===== *)
+
+literal         = STRING
+                | NUMBER
+                | BOOL
+                | literal_list ;
+
+interval_lit    = "[", NUMBER, ",", NUMBER, "]" ;
+
+literal_list    = "[", [ literal, { ",", literal } ], "]" ;
+
+(* ===== Lexical specification ===== *)
+
+IDENT           = ( ALPHA | "_" ), { ALPHA | DIGIT | "_" | "-" } ;
+(* Exact, case-sensitive; max length = max_identifier_length (default 128). *)
+
+NUMBER          = [ "-" ], DIGIT, { DIGIT }, [ ".", DIGIT, { DIGIT } ] ;
+(* Bounded by max_int_digits (default 18); NaN / Infinity are never valid numbers. *)
+
+BOOL            = "true" | "false" ;
+
+STRING          = '"', { STRING_CHAR | ESCAPE_SEQ }, '"' ;
+(* Max decoded/raw length = max_string_length (default 16384).
+ * Unescaped control characters (< 0x20) are rejected. *)
+
+ESCAPE_SEQ      = '\"' | '\\' | '\n' | '\r' | '\t' | ( '\u', HEX, HEX, HEX, HEX ) ;
+(* UTF-16 surrogate code points U+D800..U+DFFF are rejected. *)
+
+COMMENT         = "#", { ? any UTF-8 char except LF or CR ? } ;
+(* Stripped by lexer; never parsed as declarations. *)
+
+WHITESPACE      = " " | "\t" | "\n" | "\r\n" ;
+(* BOM (U+FEFF), zero-width chars (U+200B..U+200D, U+2060), NBSP (U+00A0),
+ * and bare CR are diagnosed as errors, never silently ignored. *)
+
+(* ===== Reserved-but-unimplemented keywords (v0 emits E_UNIMPLEMENTED_CONSTRUCT) ===== *)
+
+RESERVED_V0     = "rule" | "derive" | "import" | "module" | "map"
+                | "session" | "candidate" | "pick" | "closed" ;
+
+ALPHA           = "A".."Z" | "a".."z" ;
+DIGIT           = "0".."9" ;
+HEX             = DIGIT | "A".."F" | "a".."f" ;
