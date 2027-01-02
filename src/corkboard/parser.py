@@ -164,12 +164,12 @@ class _Parser:
     def _expect_non_empty_string(self, field_name: str) -> Token:
         tok = self._expect_kind(TokenKind.STRING, f"string value for '{field_name}'")
         assert isinstance(tok.value, str)
-        if tok.value == "":
+        if tok.value.strip() == "":
             self._fail(
                 "E_EMPTY_VALUE",
                 tok.span,
-                f"Field '{field_name}' cannot be an empty string.",
-                fix_hint=f"Provide a non-empty string for '{field_name}'.",
+                f"Field '{field_name}' cannot be empty or whitespace-only.",
+                fix_hint=f"Provide a non-blank string for '{field_name}'.",
             )
         return tok
 
@@ -710,11 +710,23 @@ class _Parser:
     def _parse_id_list(self) -> tuple[str, ...]:
         self._enter_delimiter(TokenKind.LBRACKET, "'['")
         items: list[str] = []
+        seen: set[str] = set()
         if self.current.kind is not TokenKind.RBRACKET:
-            items.append(self._expect_ident("reference identifier").text)
+            first_tok = self._expect_ident("reference identifier")
+            seen.add(first_tok.text)
+            items.append(first_tok.text)
             while self.current.kind is TokenKind.COMMA:
                 self._advance()
-                items.append(self._expect_ident("reference identifier").text)
+                next_tok = self._expect_ident("reference identifier")
+                if next_tok.text in seen:
+                    self._fail(
+                        "E_DUPLICATE_REFERENCE",
+                        next_tok.span,
+                        f"Duplicate reference '{next_tok.text}' in reference list.",
+                        fix_hint="List each referenced identifier at most once.",
+                    )
+                seen.add(next_tok.text)
+                items.append(next_tok.text)
         self._exit_delimiter(TokenKind.RBRACKET, "']'")
         return tuple(items)
 

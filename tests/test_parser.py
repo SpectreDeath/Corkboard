@@ -257,6 +257,30 @@ class ParserTests(unittest.TestCase):
             self.assertEqual(res_bad.verdict, Verdict.BLOCKED)
             self.assertTrue(any(d.code == "E_INVALID_UTF8" for d in res_bad.diagnostics))
 
+    def test_whitespace_only_required_strings_are_blocked(self) -> None:
+        cases = (
+            'board B version "   " { term W { differentia: "ok" } }',
+            'board B version "0.1" { term W { differentia: "   " } }',
+            r'board B version "0.1" { term W { differentia: "\t\n  " } }',
+            'board B version "0.1" { relation r { domain: W range: W cardinality: "  " } }',
+            'board B version "0.1" { card c about e { source: "  " confidence: [0.1, 0.2] valid: "2024" } }',
+            'board B version "0.1" { card c about e { source: "s" confidence: [0.1, 0.2] valid: "  " } }',
+            'board B version "0.1" { question q { text: "  " answers-with: [] } }',
+        )
+        for src in cases:
+            with self.subTest(src=src):
+                res = parse_source(src)
+                self.assertEqual(res.verdict, Verdict.BLOCKED)
+                self.assertIsNone(res.board)
+                self.assertTrue(any(d.code == "E_EMPTY_VALUE" for d in res.diagnostics), res.diagnostics)
+
+    def test_duplicate_references_in_answers_with_are_blocked(self) -> None:
+        src = 'board B version "0.1" { question q { text: "Who?" answers-with: [a, a, a] } }'
+        res = parse_source(src)
+        self.assertEqual(res.verdict, Verdict.BLOCKED)
+        self.assertIsNone(res.board)
+        self.assertTrue(any(d.code == "E_DUPLICATE_REFERENCE" for d in res.diagnostics), res.diagnostics)
+
 
 if __name__ == "__main__":
     unittest.main()

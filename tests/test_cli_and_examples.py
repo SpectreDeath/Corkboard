@@ -125,6 +125,38 @@ class CliAndExamplesTests(unittest.TestCase):
             with self.subTest(readme=rel):
                 self.assertIn("Pre-alpha", text)
                 self.assertNotIn("Status: placeholder only", text)
+                self.assertNotIn("There is no grammar yet", text)
+                self.assertNotIn("Placeholder for", text)
+
+    def test_cli_rejects_output_smuggling_duplicates_extra_help_args_and_io_exit_code(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            # --output followed by flag-like token must be rejected, not write a file named "--json"
+            err = io.StringIO()
+            code = main(["parse", str(EXAMPLE_BOARD), "--output", "--json"], stdout=io.StringIO(), stderr=err)
+            self.assertEqual(code, int(ExitCode.USAGE_ERROR))
+            self.assertFalse((REPO_ROOT / "--json").exists())
+
+            # Duplicate --output must be rejected (never silent last-wins)
+            out_a = tmp_dir / "a.json"
+            out_b = tmp_dir / "b.json"
+            code_dup = main(
+                ["parse", str(EXAMPLE_BOARD), "--output", str(out_a), "--output", str(out_b)],
+                stdout=io.StringIO(),
+                stderr=io.StringIO(),
+            )
+            self.assertEqual(code_dup, int(ExitCode.USAGE_ERROR))
+            self.assertFalse(out_a.exists())
+            self.assertFalse(out_b.exists())
+
+            # --help with trailing garbage must fail with USAGE_ERROR
+            code_help = main(["--help", "garbage"], stdout=io.StringIO(), stderr=io.StringIO())
+            self.assertEqual(code_help, int(ExitCode.USAGE_ERROR))
+
+            # Missing input file (I/O error) returns USAGE_ERROR (4) per exit-code contract
+            missing = tmp_dir / "does_not_exist.cb"
+            code_io = main(["parse", str(missing), "--json"], stdout=io.StringIO(), stderr=io.StringIO())
+            self.assertEqual(code_io, int(ExitCode.USAGE_ERROR))
 
 
 if __name__ == "__main__":

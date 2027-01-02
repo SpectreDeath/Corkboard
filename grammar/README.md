@@ -1,11 +1,11 @@
 # Corkboard grammar
 
-> ⚠️ **Pre-alpha.** There is no grammar yet, and when one lands it will break
-> without notice. See the repository README.
+> ⚠️ **Pre-alpha.** The v0 grammar is an experimental design surface and will
+> break without notice. See the repository README.
 
-Placeholder for the Corkboard grammar specification: one small declared
-surface syntax compiling to a canonical AST/IR — pins, string, cards,
-parameters, calculated relations.
+Grammar specification for Corkboard: one small declared surface syntax
+compiling to an immutable span-bearing AST/IR — pins, string, cards,
+parameters, taxonomy terms, and competency questions.
 
 Planned contents, in order:
 

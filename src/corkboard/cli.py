@@ -62,9 +62,16 @@ def main(
     out = sys.stdout if stdout is None else stdout
     err = sys.stderr if stderr is None else stderr
 
-    if not args or args[0] in ("-h", "--help"):
+    if not args:
         out.write(_usage_message())
-        return int(ExitCode.CLEAN if args else ExitCode.USAGE_ERROR)
+        return int(ExitCode.USAGE_ERROR)
+
+    if args[0] in ("-h", "--help"):
+        if len(args) != 1:
+            err.write(f"error: unexpected arguments after '{args[0]}'.\n{_usage_message()}")
+            return int(ExitCode.USAGE_ERROR)
+        out.write(_usage_message())
+        return int(ExitCode.CLEAN)
 
     command = args[0]
     if command in DE_SCOPED_SUBCOMMANDS:
@@ -88,10 +95,17 @@ def main(
             as_json = True
             i += 1
         elif arg == "--output":
+            if output_path is not None:
+                err.write("error: duplicate '--output' option is not allowed.\n")
+                return int(ExitCode.USAGE_ERROR)
             if i + 1 >= len(args):
                 err.write("error: --output requires a file path.\n")
                 return int(ExitCode.USAGE_ERROR)
-            output_path = Path(args[i + 1])
+            candidate = args[i + 1]
+            if not candidate or candidate.startswith("-"):
+                err.write(f"error: invalid --output file path '{candidate}'.\n")
+                return int(ExitCode.USAGE_ERROR)
+            output_path = Path(candidate)
             i += 2
         elif arg.startswith("-"):
             err.write(f"error: unknown or disallowed option '{arg}'.\n")
@@ -120,4 +134,9 @@ def main(
     else:
         out.write(rendered)
 
+    if result.diagnostics and all(
+        d.code == "E_IO_ERROR" or d.code.startswith("E_POLICY_")
+        for d in result.diagnostics
+    ):
+        return int(ExitCode.USAGE_ERROR)
     return int(exit_code_for_verdict(result.verdict))

@@ -177,6 +177,75 @@ class AstTests(unittest.TestCase):
                 absence_claimable=True,
             )
 
+    def test_parse_result_counts_and_diagnostics_are_immutable(self) -> None:
+        s = _span()
+        one_term = Board(
+            "One",
+            "0.1",
+            GRAMMAR_VERSION,
+            (TermDecl("Work", None, "A creation.", None, (), s),),
+            s,
+        )
+        res = ParseResult(
+            verdict=Verdict.COMPLETE,
+            board=one_term,
+            diagnostics=(),
+            counts=one_term.derived_counts(),
+            absence_claimable=False,
+        )
+        with self.assertRaises(TypeError):
+            res.counts["declarations"] = 999  # type: ignore[index]
+
+        diag = Diagnostic("E_SYNTAX", s, "bad")
+        diag_list = [diag]
+        res_blocked = ParseResult(
+            verdict=Verdict.BLOCKED,
+            board=None,
+            diagnostics=diag_list,  # type: ignore[arg-type]
+            counts=Board.empty_counts(),
+            absence_claimable=False,
+        )
+        diag_list.clear()
+        self.assertIsInstance(res_blocked.diagnostics, tuple)
+        self.assertEqual(len(res_blocked.diagnostics), 1)
+
+    def test_parse_result_guards_unknown_and_partial_verdicts(self) -> None:
+        s = _span()
+        one_term = Board(
+            "One",
+            "0.1",
+            GRAMMAR_VERSION,
+            (TermDecl("Work", None, "A creation.", None, (), s),),
+            s,
+        )
+        # UNKNOWN without board is invalid
+        with self.assertRaises(ValueError):
+            ParseResult(
+                verdict=Verdict.UNKNOWN,
+                board=None,
+                diagnostics=(),
+                counts=Board.empty_counts(),
+                absence_claimable=False,
+            )
+        # UNKNOWN with non-empty declarations is invalid for v0 parser
+        with self.assertRaises(ValueError):
+            ParseResult(
+                verdict=Verdict.UNKNOWN,
+                board=one_term,
+                diagnostics=(),
+                counts=one_term.derived_counts(),
+                absence_claimable=False,
+            )
+        # PARTIAL without board or diagnostics is invalid
+        with self.assertRaises(ValueError):
+            ParseResult(
+                verdict=Verdict.PARTIAL,
+                board=None,
+                diagnostics=(),
+                counts=Board.empty_counts(),
+                absence_claimable=False,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

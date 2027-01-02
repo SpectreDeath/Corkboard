@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from enum import Enum
+from typing import Any
 
 from corkboard.diagnostics import Diagnostic, Span, synthetic_span
-from corkboard.limits import DEFAULT_POLICY, ParsePolicy
+from corkboard.limits import ParsePolicy, validate_policy
+
+MAX_PRESCAN_DIAGNOSTICS = 16
 
 RESERVED_UNIMPLEMENTED_KEYWORDS: frozenset[str] = frozenset(
     {
@@ -30,6 +34,18 @@ DISALLOWED_UNICODE_CHARS: dict[str, str] = {
     "\u200d": "ZERO WIDTH JOINER (U+200D)",
     "\u2060": "WORD JOINER (U+2060)",
     "\u00a0": "NO-BREAK SPACE (U+00A0)",
+    "\u2028": "LINE SEPARATOR (U+2028)",
+    "\u2029": "PARAGRAPH SEPARATOR (U+2029)",
+    "\u061c": "ARABIC LETTER MARK (U+061C)",
+    "\u202a": "LEFT-TO-RIGHT EMBEDDING (U+202A)",
+    "\u202b": "RIGHT-TO-LEFT EMBEDDING (U+202B)",
+    "\u202c": "POP DIRECTIONAL FORMATTING (U+202C)",
+    "\u202d": "LEFT-TO-RIGHT OVERRIDE (U+202D)",
+    "\u202e": "RIGHT-TO-LEFT OVERRIDE (U+202E)",
+    "\u2066": "LEFT-TO-RIGHT ISOLATE (U+2066)",
+    "\u2067": "RIGHT-TO-LEFT ISOLATE (U+2067)",
+    "\u2068": "FIRST STRONG ISOLATE (U+2068)",
+    "\u2069": "POP DIRECTIONAL ISOLATE (U+2069)",
 }
 
 _SIMPLE_ESCAPES: dict[str, str] = {
@@ -83,9 +99,13 @@ def _is_ascii_digit(ch: str) -> bool:
 def tokenize(
     source: str,
     filename: str = "<input>",
-    policy: ParsePolicy | None = None,
+    policy: Mapping[str, Any] | ParsePolicy | None = None,
 ) -> tuple[tuple[Token, ...], tuple[Diagnostic, ...]]:
     """Tokenize Corkboard source text with strict escaping, Unicode guards, and bounds."""
+    effective_policy, policy_diags = validate_policy(policy, filename=filename)
+    if effective_policy is None:
+        return (), policy_diags
+
     if not isinstance(source, str):
         return (), (
             Diagnostic(
@@ -95,8 +115,6 @@ def tokenize(
                 fix_hint="Decode UTF-8 bytes to str before parsing.",
             ),
         )
-
-    effective_policy = DEFAULT_POLICY if policy is None else policy
 
     try:
         encoded = source.encode("utf-8")
@@ -149,20 +167,22 @@ def tokenize(
             length=end_offset - start_offset,
         )
 
-    # Pre-scan for disallowed stealth Unicode and bare CR across entire input
-    # so hidden characters inside comments or around delimiters cannot alter meaning.
+    # Pre-scan for disallowed stealth Unicode, bidi controls, line/paragraph separators,
+    # bare CR, and raw ASCII control chars (except TAB/LF/CRLF) across entire input.
+    # Capped at MAX_PRESCAN_DIAGNOSTICS to prevent diagnostic-allocation DoS.
     scan_line = 1
     scan_col = 1
     idx = 0
-    while idx < n:
+    while idx < n and len(diagnostics) < MAX_PRESCAN_DIAGNOSTICS:
         ch = source[idx]
+        codepoint = ord(ch)
         if ch in DISALLOWED_UNICODE_CHARS:
             diagnostics.append(
                 Diagnostic(
                     code="E_DISALLOWED_UNICODE",
                     span=make_span(scan_line, scan_col, idx, scan_line, scan_col + 1, idx + 1),
                     message=f"Disallowed Unicode character: {DISALLOWED_UNICODE_CHARS[ch]}.",
-                    fix_hint="Remove BOM, zero-width characters, and non-breaking spaces.",
+                    fix_hint="Remove BOM, zero-width, bidi control, separator, and NBSP characters.",
                 )
             )
             scan_col += 1
@@ -187,6 +207,17 @@ def tokenize(
         elif ch == "\n":
             scan_line += 1
             scan_col = 1
+            idx += 1
+        elif (codepoint < 0x20 and ch != "\t") or codepoint == 0x7F:
+            diagnostics.append(
+                Diagnostic(
+                    code="E_DISALLOWED_CONTROL_CHAR",
+                    span=make_span(scan_line, scan_col, idx, scan_line, scan_col + 1, idx + 1),
+                    message=f"Disallowed control character U+{codepoint:04X}.",
+                    fix_hint="Remove raw control characters; inside strings use \\n, \\r, \\t, or \\uXXXX.",
+                )
+            )
+            scan_col += 1
             idx += 1
         else:
             scan_col += 1
@@ -480,14 +511,14 @@ def tokenize(
                 )
                 break
 
-            if int_digits > effective_policy.max_int_digits or frac_digits > effective_policy.max_int_digits:
+            if (int_digits + frac_digits) > effective_policy.max_int_digits:
                 diagnostics.append(
                     Diagnostic(
                         code="E_BOUND_NUMBER_MAGNITUDE",
                         span=make_span(start_line, start_col, start_i, line, col, i),
                         message=(
-                            f"Numeric literal digit count exceeds max_int_digits "
-                            f"({effective_policy.max_int_digits})."
+                            f"Numeric literal total digit count ({int_digits + frac_digits}) "
+                            f"exceeds max_int_digits ({effective_policy.max_int_digits})."
                         ),
                         fix_hint="Keep numeric literals within declared digit bounds.",
                     )

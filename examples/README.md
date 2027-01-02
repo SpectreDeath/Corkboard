@@ -3,8 +3,8 @@
 > ⚠️ **Pre-alpha.** Example boards will break as the syntax changes; nothing
 > here is a compatibility promise. See the repository README.
 
-Placeholder for example boards: small declared models showing pins, string,
-cards, taxonomy-first definitions, and competency questions end to end.
+Example boards: small declared models showing pins, string, cards,
+taxonomy-first definitions, and competency questions end to end.
 
 Rules for examples:
 

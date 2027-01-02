@@ -117,6 +117,46 @@ class LexerTests(unittest.TestCase):
         for kw in ("rule", "derive", "import", "module", "map", "session", "candidate", "pick", "closed"):
             self.assertIn(kw, RESERVED_UNIMPLEMENTED_KEYWORDS)
 
+    def test_rejects_control_chars_del_bidi_and_line_separators_everywhere(self) -> None:
+        cases = (
+            ("nul_in_comment", '# hi\x00world\nboard B version "0.1" {}', "E_DISALLOWED_CONTROL_CHAR"),
+            ("esc_in_comment", '# hi\x1b[31m\nboard B version "0.1" {}', "E_DISALLOWED_CONTROL_CHAR"),
+            ("del_in_string", 'board B version "0.1" { term T { differentia: "a\x7fb" } }', "E_DISALLOWED_CONTROL_CHAR"),
+            ("lsep_in_comment", '# c\u2028term Fake { differentia: "x" }\nboard B version "0.1" {}', "E_DISALLOWED_UNICODE"),
+            ("psep_in_comment", '# c\u2029board B version "0.1" {}', "E_DISALLOWED_UNICODE"),
+            ("bidi_in_comment", '# \u202e fake\nboard B version "0.1" {}', "E_DISALLOWED_UNICODE"),
+            ("bidi_in_string", 'board B version "0.1" { term T { differentia: "a\u202eb" } }', "E_DISALLOWED_UNICODE"),
+            ("alm_bidi", 'board B version "0.1" { term T { differentia: "a\u061cb" } }', "E_DISALLOWED_UNICODE"),
+            ("isolate_bidi", 'board B version "0.1" { term T { differentia: "a\u2066b" } }', "E_DISALLOWED_UNICODE"),
+        )
+        for label, src, expected in cases:
+            with self.subTest(label=label):
+                _, diags = tokenize(src, f"{label}.cb")
+                self.assertTrue(any(d.code == expected for d in diags), diags)
+
+    def test_prescan_caps_disallowed_unicode_diagnostics(self) -> None:
+        _, diags = tokenize("\u200b" * 5000, "spam.cb")
+        self.assertGreater(len(diags), 0)
+        self.assertLessEqual(len(diags), 16)
+
+    def test_decimal_total_digits_bounded_by_max_int_digits(self) -> None:
+        # Default max_int_digits is 18: 10 int digits + 10 frac digits = 20 > 18 must fail
+        _, diags = tokenize("1234567890.1234567890", "dec.cb")
+        self.assertTrue(any(d.code == "E_BOUND_NUMBER_MAGNITUDE" for d in diags), diags)
+
+        # 9 + 9 = 18 digits at default boundary passes
+        tokens, diags_ok = tokenize("123456789.123456789", "dec_ok.cb")
+        self.assertEqual(diags_ok, ())
+        self.assertEqual(tokens[0].kind, TokenKind.DECIMAL)
+
+    def test_tokenize_validates_policy_without_traceback(self) -> None:
+        for bad_policy in ("bad", {"allow_unknown": True}, {"max_input_bytes": True}):
+            with self.subTest(bad_policy=bad_policy):
+                tokens, diags = tokenize('board B version "0.1" {}', "p.cb", policy=bad_policy)  # type: ignore[arg-type]
+                self.assertEqual(tokens, ())
+                self.assertTrue(len(diags) > 0)
+                self.assertTrue(all(d.code.startswith("E_POLICY_") for d in diags))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from decimal import Decimal
+from types import MappingProxyType
 from typing import Any, Union
 
 from corkboard.diagnostics import Diagnostic, Span, Verdict
@@ -220,6 +221,13 @@ class ParseResult:
         if not isinstance(self.verdict, Verdict):
             raise ValueError("verdict must be a Verdict enum member.")
 
+        if isinstance(self.diagnostics, (str, bytes)) or not hasattr(self.diagnostics, "__iter__"):
+            raise ValueError("diagnostics must be a sequence of Diagnostic records.")
+        frozen_diags = tuple(self.diagnostics)
+        if not all(isinstance(d, Diagnostic) for d in frozen_diags):
+            raise ValueError("diagnostics must contain only Diagnostic instances.")
+        object.__setattr__(self, "diagnostics", frozen_diags)
+
         expected_counts = (
             self.board.derived_counts()
             if self.board is not None
@@ -229,8 +237,8 @@ class ParseResult:
             raise ValueError(
                 f"ParseResult counts {dict(self.counts)!r} do not match derived counts {expected_counts!r}."
             )
-        # Freeze counts copy so callers cannot mutate after construction
-        object.__setattr__(self, "counts", dict(expected_counts))
+        # Freeze counts mapping so callers cannot mutate after construction
+        object.__setattr__(self, "counts", MappingProxyType(dict(expected_counts)))
 
         if self.verdict is Verdict.COMPLETE:
             if self.board is None:
@@ -247,8 +255,15 @@ class ParseResult:
             if not self.diagnostics:
                 raise ValueError("BLOCKED verdict requires at least one Diagnostic.")
         elif self.verdict is Verdict.UNKNOWN:
+            if self.board is None:
+                raise ValueError("UNKNOWN verdict requires a parsed Board.")
             if self.diagnostics:
                 raise ValueError("UNKNOWN verdict cannot hide syntax diagnostics.")
+            if len(self.board.declarations) != 0:
+                raise ValueError("UNKNOWN parser verdict requires zero declarations.")
+        elif self.verdict is Verdict.PARTIAL:
+            if self.board is None or not self.diagnostics:
+                raise ValueError("PARTIAL verdict requires both a Board and diagnostics.")
 
     def to_summary_dict(self) -> dict[str, Any]:
         return {
